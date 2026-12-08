@@ -1,0 +1,390 @@
+/* =========================================================
+   簡易GISビューワー
+   デジタル庁デザインシステム（DADS）のトークンに準拠したスタイル
+   ========================================================= */
+:root {
+  /* カラー */
+  --color-primary: #0017c1;        /* Blue 900（キーカラー） */
+  --color-primary-hover: #00118f;  /* Blue 1000 */
+  --color-primary-active: #000060; /* Blue 1200 */
+  --color-primary-bg: #e8f1fe;     /* Blue 50 */
+  --color-text: #1a1a1a;           /* Solid Gray 900 */
+  --color-text-sub: #4d4d4d;       /* Solid Gray 700 */
+  --color-border: #949494;         /* Solid Gray 420 */
+  --color-border-light: #d8d8db;   /* Solid Gray 200 */
+  --color-bg: #ffffff;
+  --color-bg-sub: #f2f2f2;         /* Solid Gray 50 */
+  --color-error: #ec0000;          /* Red 800 */
+  --color-error-bg: #fdeeee;
+  --color-focus-yellow: #ffd43d;   /* Yellow 300 */
+  --color-black: #000000;
+
+  /* タイポグラフィ（Webフォントは外部通信になるため読み込まない） */
+  --font-family: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+
+  /* 角丸・影 */
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --elevation-2: 0 2px 6px rgba(0, 0, 0, 0.3);
+  --elevation-4: 0 4px 16px rgba(0, 0, 0, 0.25);
+
+  --panel-width: min(360px, 90vw);
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font-family: var(--font-family);
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--color-text);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* フォーカスリング（DADS：黒と黄色の二重リング） */
+:focus-visible {
+  outline: 4px solid var(--color-black);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-focus-yellow);
+}
+
+/* ---------- 地図 ---------- */
+#map {
+  position: fixed;
+  inset: 0;
+  background: #e5e5e5;
+}
+
+/* ---------- ハンバーガーボタン ---------- */
+.menu-button {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: var(--elevation-2);
+  font: inherit;
+  cursor: pointer;
+}
+.menu-button:hover { background: var(--color-bg-sub); }
+.menu-button__icon { display: flex; flex-direction: column; gap: 4px; }
+.menu-button__icon span {
+  display: block;
+  width: 22px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.menu-button__text { font-size: 11px; line-height: 1.2; font-weight: 700; }
+
+/* ---------- 設定パネル（ドロワー） ---------- */
+.panel {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  width: var(--panel-width);
+  padding-left: env(safe-area-inset-left);
+  background: var(--color-bg);
+  box-shadow: var(--elevation-4);
+  transform: translateX(-105%);
+  visibility: hidden;
+  transition: transform 0.2s ease, visibility 0s linear 0.2s;
+}
+.panel.is-open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.2s ease, visibility 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .panel.is-open { transition: none; }
+}
+
+.panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top)) 8px 8px 20px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+.panel__title { margin: 0; font-size: 20px; line-height: 1.5; font-weight: 700; }
+.panel__body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 20px calc(24px + env(safe-area-inset-bottom));
+}
+.panel__section + .panel__section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-light);
+}
+.panel__heading { margin: 12px 0 8px; font-size: 18px; line-height: 1.5; font-weight: 700; }
+.panel__note { margin: 0 0 12px; font-size: 14px; color: var(--color-text-sub); }
+
+.close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: var(--radius-8);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.close-button:hover { background: var(--color-bg-sub); }
+
+/* ---------- ボタン ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: var(--radius-8);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.button--secondary {
+  border: 1px solid var(--color-primary);
+  background: var(--color-bg);
+  color: var(--color-primary);
+}
+.button--secondary:hover { background: var(--color-primary-bg); color: var(--color-primary-hover); border-color: var(--color-primary-hover); }
+.button--secondary:active { color: var(--color-primary-active); border-color: var(--color-primary-active); }
+.button--small { min-height: 40px; padding: 4px 12px; font-size: 14px; }
+
+/* ---------- ラジオボタン ---------- */
+.radio-list { display: flex; flex-direction: column; gap: 4px; }
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.radio input,
+.checkbox {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+/* ---------- レイヤーリスト ---------- */
+.layer-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.layer-list__empty { font-size: 14px; color: var(--color-text-sub); }
+
+.layer-card {
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-12);
+  background: var(--color-bg);
+}
+.layer-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 0 12px;
+}
+.layer-card__toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.layer-card__name { font-weight: 700; overflow-wrap: anywhere; line-height: 1.4; }
+.layer-card__order { display: flex; gap: 4px; flex: none; }
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.icon-button:hover:not(:disabled) { background: var(--color-bg-sub); }
+.icon-button:disabled { color: #b3b3b3; border-color: var(--color-border-light); cursor: default; }
+
+.layer-card__meta { margin: 0; padding: 0 12px 4px 46px; font-size: 13px; color: var(--color-text-sub); }
+
+.swatch { flex: none; display: inline-block; width: 18px; height: 18px; }
+.swatch--point { border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--color-border); }
+.swatch--polygon { border-radius: 3px; border: 2px solid; }
+.swatch--line { height: 4px; border-radius: 2px; }
+
+.layer-card__details { border-top: 1px solid var(--color-border-light); }
+.layer-card__details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-primary);
+  cursor: pointer;
+  list-style: none;
+}
+.layer-card__details > summary::-webkit-details-marker { display: none; }
+.layer-card__details > summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: 0 10px 0 4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.layer-card__details[open] > summary::before { transform: rotate(45deg); }
+.layer-card__body { padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 12px; }
+
+.group-label { margin: 4px 0 -4px; font-size: 14px; font-weight: 700; }
+
+/* ---------- フォーム部品 ---------- */
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field__label { font-size: 14px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+.field__value { font-weight: 400; color: var(--color-text-sub); font-variant-numeric: tabular-nums; }
+.field--inline { flex-direction: row; align-items: center; justify-content: space-between; }
+
+input[type="color"] {
+  width: 64px;
+  height: 40px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-bg);
+  cursor: pointer;
+}
+input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--color-primary); cursor: pointer; }
+select {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* ---------- お知らせ ---------- */
+.notice {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 1200;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(480px, calc(100vw - 160px));
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .notice { top: auto; bottom: calc(48px + env(safe-area-inset-bottom)); width: calc(100vw - 24px); }
+}
+.notice__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 4px 8px 16px;
+  border: 1px solid var(--color-border);
+  border-left-width: 6px;
+  border-radius: var(--radius-8);
+  background: var(--color-bg);
+  box-shadow: var(--elevation-2);
+  font-size: 14px;
+  pointer-events: auto;
+}
+.notice__item--error { border-color: var(--color-error); background: var(--color-error-bg); }
+.notice__item--info { border-color: var(--color-primary); }
+.notice__item p { flex: 1; margin: 6px 0; overflow-wrap: anywhere; }
+.notice__item .close-button { width: 40px; height: 40px; }
+
+/* ---------- Leaflet の調整 ---------- */
+.leaflet-container { font-family: var(--font-family); font-size: 14px; }
+.leaflet-touch .leaflet-bar a,
+.leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font-size: 22px;
+  color: var(--color-text);
+}
+.leaflet-bar { box-shadow: var(--elevation-2); border-radius: var(--radius-8); }
+.leaflet-touch .leaflet-bar { border: 1px solid var(--color-border); }
+.leaflet-bar a:first-child { border-top-left-radius: var(--radius-8); border-top-right-radius: var(--radius-8); }
+.leaflet-bar a:last-child { border-bottom-left-radius: var(--radius-8); border-bottom-right-radius: var(--radius-8); }
+.leaflet-control-locate { display: flex !important; align-items: center; justify-content: center; }
+.leaflet-control-locate svg { width: 24px; height: 24px; }
+.leaflet-bottom.leaflet-right { padding-bottom: env(safe-area-inset-bottom); }
+
+.leaflet-control-scale-line { border-color: var(--color-text); font-size: 12px; background: rgba(255, 255, 255, 0.8); }
+.leaflet-control-attribution { font-size: 11px; }
+
+/* ポップアップ */
+.leaflet-popup-content-wrapper { border-radius: var(--radius-8); }
+.leaflet-popup-content { margin: 12px 16px; line-height: 1.6; }
+.popup__title { margin: 0 24px 8px 0 !important; font-size: 15px; font-weight: 700; }
+.popup__table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.popup__table th,
+.popup__table td {
+  padding: 4px 6px;
+  border-top: 1px solid var(--color-border-light);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.popup__table th { width: 40%; color: var(--color-text-sub); font-weight: 700; background: var(--color-bg-sub); }
+.popup__empty { margin: 0 !important; color: var(--color-text-sub); }
+
+/* 地物ラベル（白フチ文字） */
+.leaflet-tooltip.map-label {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow:
+    -1.5px -1.5px 0 #fff, 1.5px -1.5px 0 #fff, -1.5px 1.5px 0 #fff, 1.5px 1.5px 0 #fff,
+    0 -1.5px 0 #fff, 0 1.5px 0 #fff, -1.5px 0 0 #fff, 1.5px 0 0 #fff;
+}
+.leaflet-tooltip.map-label::before { display: none; }
