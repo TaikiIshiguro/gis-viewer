@@ -2,7 +2,7 @@
 
 import { loadGeoJsonLayers } from './data.js';
 import { LayerManager, defaultSettings, defaultOrder } from './layers.js';
-import { BASEMAPS, DEFAULT_BASEMAP, TILE_SIZE, createCrs, tileSizeFor } from './basemaps.js';
+import { BASEMAPS, DEFAULT_BASEMAP, createCrs, tileSizeFor } from './basemaps.js';
 import { startLocation, createLocateControl } from './location.js';
 import { createPanel } from './panel.js';
 import { showNotice } from './notice.js';
@@ -64,7 +64,7 @@ function alignTiles() {
   // 拡大縮小の途中で残っている前の段階のタイルではなく、原寸表示のタイルを基準にする
   const imgs = [...container.querySelectorAll('img')];
   const img =
-    imgs.find((i) => Math.abs(i.getBoundingClientRect().width * pixelRatio - TILE_SIZE) < 0.5) || imgs[0];
+    imgs.find((i) => Math.abs(i.getBoundingClientRect().width - tileSizeFor(pixelRatio)) < 0.5) || imgs[0];
   if (!img) return;
   const rect = img.getBoundingClientRect();
   const fraction = (v) => v * pixelRatio - Math.round(v * pixelRatio);
