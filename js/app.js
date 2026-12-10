@@ -2,7 +2,7 @@
 
 import { loadGeoJsonLayers } from './data.js';
 import { LayerManager, defaultSettings, defaultOrder } from './layers.js';
-import { BASEMAPS, DEFAULT_BASEMAP } from './basemaps.js';
+import { BASEMAPS, DEFAULT_BASEMAP, TILE_SIZE, createCrs, tileSizeFor } from './basemaps.js';
 import { startLocation, createLocateControl } from './location.js';
 import { createPanel } from './panel.js';
 import { showNotice } from './notice.js';
@@ -14,7 +14,11 @@ const JAPAN_CENTER = [36.5, 137.5];
 const FIT_OPTIONS = { padding: [32, 32], maxZoom: 17 };
 
 // ---------- 地図 ----------
+// 画面の表示倍率（Windowsの拡大率・ブラウザのズーム・高解像度ディスプレイ）
+let pixelRatio = window.devicePixelRatio || 1;
+
 const map = L.map('map', {
+  crs: createCrs(pixelRatio),
   zoomControl: false,
   // Canvas描画で軽快に。タッチ端末では地物をタップしやすいよう判定を広げる
   renderer: L.canvas({ padding: 0.5, tolerance: L.Browser.touch ? 8 : 3 }),
@@ -44,13 +48,50 @@ let basemapId = BASEMAPS.some((b) => b.id === storage.loadBasemap()) ? storage.l
 
 function setBasemap(id, save = true) {
   const def = BASEMAPS.find((b) => b.id === id);
-  if (!tileLayers.has(id)) tileLayers.set(id, def.create());
+  if (!tileLayers.has(id)) tileLayers.set(id, def.create(tileSizeFor(pixelRatio)));
   if (currentTile) map.removeLayer(currentTile);
   currentTile = tileLayers.get(id).addTo(map);
   basemapId = id;
   if (save) storage.saveBasemap(id);
+  alignTiles();
 }
+
+// タイルが物理ピクセルの境目からずれた位置（例：0.5px）に置かれるとにじむため、
+// 移動・拡大縮小のたびにタイル全体を最寄りの物理ピクセルへ寄せる
+function alignTiles() {
+  const container = currentTile?.getContainer();
+  if (!container) return;
+  // 拡大縮小の途中で残っている前の段階のタイルではなく、原寸表示のタイルを基準にする
+  const imgs = [...container.querySelectorAll('img')];
+  const img =
+    imgs.find((i) => Math.abs(i.getBoundingClientRect().width * pixelRatio - TILE_SIZE) < 0.5) || imgs[0];
+  if (!img) return;
+  const rect = img.getBoundingClientRect();
+  const fraction = (v) => v * pixelRatio - Math.round(v * pixelRatio);
+  const [x, y] = (container.style.translate || '0px 0px').split(' ').map((v) => parseFloat(v) || 0);
+  container.style.translate = `${x - fraction(rect.left) / pixelRatio}px ${(y || 0) - fraction(rect.top) / pixelRatio}px`;
+}
+map.on('moveend zoomend viewreset', alignTiles);
 setBasemap(basemapId, false);
+
+// 表示中に倍率が変わったら（ブラウザのズーム、別のディスプレイへの移動など）座標系とタイルを作り直す
+function watchPixelRatio() {
+  window
+    .matchMedia(`(resolution: ${pixelRatio}dppx)`)
+    .addEventListener('change', () => {
+      const ratio = window.devicePixelRatio || 1;
+      if (ratio !== pixelRatio) {
+        pixelRatio = ratio;
+        const center = map.getCenter();
+        const zoom = map.getZoom();
+        map.options.crs = createCrs(ratio);
+        tileLayers.forEach((layer) => (layer.options.tileSize = tileSizeFor(ratio)));
+        map.setView(center, zoom, { reset: true });
+      }
+      watchPixelRatio();
+    }, { once: true });
+}
+watchPixelRatio();
 
 // ---------- メニュー ----------
 let resetAll = () => {};
