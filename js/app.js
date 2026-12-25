@@ -2,6 +2,7 @@
 
 import { loadGeoJsonLayers } from './data.js';
 import { LayerManager, defaultSettings, defaultOrder } from './layers.js';
+import { applyOptions } from './options.js';
 import { BASEMAPS, DEFAULT_BASEMAP } from './basemaps.js';
 import { startLocation, createLocateControl } from './location.js';
 import { createPanel } from './panel.js';
@@ -69,6 +70,8 @@ async function init() {
   errors.forEach((message) => showNotice(message, 'error'));
 
   const defaults = new Map(infos.map((info, i) => [info.id, defaultSettings(info, i)]));
+  // index.json に書かれた「最初の表示」の指定を反映する
+  for (const info of infos) applyOptions(info, defaults.get(info.id)).forEach((message) => showNotice(message, 'error'));
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const signature = storage.makeSignature(infos);
   const saved = storage.loadLayerSettings(signature);

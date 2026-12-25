@@ -9,17 +9,17 @@ const INDEX_FILE = 'index.json';
  * @returns {Promise<{layers: object[], errors: string[]}>}
  */
 export async function loadGeoJsonLayers() {
-  let files;
+  let entries;
   try {
-    files = parseFileList(await fetchJson(DIR + INDEX_FILE));
+    entries = parseFileList(await fetchJson(DIR + INDEX_FILE));
   } catch (e) {
     return { layers: [], errors: [`${DIR}${INDEX_FILE} を読み込めませんでした（${describeError(e)}）`] };
   }
 
   const errors = [];
   const results = await Promise.all(
-    files.map((file) =>
-      loadLayer(file).catch((e) => {
+    entries.map(({ file, options }) =>
+      loadLayer(file, options).catch((e) => {
         errors.push(`${DIR}${file} を読み込めませんでした（${describeError(e)}）`);
         return null;
       })
@@ -42,18 +42,25 @@ function describeError(e) {
   return e.message || String(e);
 }
 
-/** index.json の中身からファイル名の配列を取り出し、昇順に並べる */
+/**
+ * index.json の中身から読み込むファイルを取り出し、ファイル名の昇順に並べる。
+ * 各要素はファイル名の文字列、または最初の表示の指定を添えた { "ファイル": 名前, … }。
+ * @returns {{file: string, options: object}[]}
+ */
 function parseFileList(json) {
   const list = Array.isArray(json) ? json : json && Array.isArray(json.files) ? json.files : null;
   if (!list) throw new Error('ファイル名を [ ] で囲んだ一覧として記載してください');
-  const names = list
-    .filter((v) => typeof v === 'string')
-    .map((v) => v.trim().replace(/^\.?\//, '').replace(/^geojson\//, ''))
-    .filter((v) => v && v !== INDEX_FILE);
-  return [...new Set(names)].sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
+  const entries = new Map();
+  for (const item of list) {
+    const { ファイル: name, ...options } = typeof item === 'string' ? { ファイル: item } : item ?? {};
+    if (typeof name !== 'string') throw new Error('{ } の中には "ファイル": "ファイル名" を必ず記載してください');
+    const file = name.trim().replace(/^\.?\//, '').replace(/^geojson\//, '');
+    if (file && file !== INDEX_FILE && !entries.has(file)) entries.set(file, { file, options });
+  }
+  return [...entries.values()].sort((a, b) => a.file.localeCompare(b.file, 'ja', { numeric: true }));
 }
 
-async function loadLayer(file) {
+async function loadLayer(file, options) {
   const json = await fetchJson(DIR + file);
   const features = toFeatures(json);
 
@@ -70,6 +77,7 @@ async function loadLayer(file) {
   const baseName = file.replace(/\.(geo)?json$/i, '');
   return {
     id: file,
+    options,
     name: typeof json.name === 'string' && json.name.trim() ? json.name.trim() : baseName,
     data: { type: 'FeatureCollection', features },
     kinds: ['polygon', 'line', 'point'].filter((k) => kinds.has(k)),
