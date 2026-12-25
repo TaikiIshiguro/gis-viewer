@@ -1,18 +1,25 @@
 // 簡易GISビューワー：起動と全体の制御
 
-import { loadGeoJsonLayers } from './data.js';
+import { loadAppSettings, loadGeoJsonLayers } from './data.js';
 import { LayerManager, defaultSettings, defaultOrder } from './layers.js';
 import { applyOptions } from './options.js';
 import { BASEMAPS, DEFAULT_BASEMAP } from './basemaps.js';
 import { startLocation, createLocateControl } from './location.js';
 import { createPanel } from './panel.js';
 import { showNotice } from './notice.js';
+import { enableSharpTiles } from './sharp.js';
 import * as storage from './storage.js';
 import { debounce } from './util.js';
 
 const L = window.L;
 const JAPAN_CENTER = [36.5, 137.5];
 const FIT_OPTIONS = { padding: [32, 32], maxZoom: 17 };
+
+// ---------- アプリ全体の設定 ----------
+// にじみ対策は地図を作る前に決める必要があるため、ここで読み終わるのを待つ
+const appSettings = await loadAppSettings();
+if (appSettings.error) showNotice(appSettings.error, 'error');
+if (appSettings.sharpTiles) enableSharpTiles();
 
 // ---------- 地図 ----------
 const map = L.map('map', {

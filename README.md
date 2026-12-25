@@ -145,34 +145,15 @@ GitHub Pages で公開し、パソコンやスマートフォンのブラウザ�
 
 ### 文字が小さくなっても、にじまない設定にする方法
 
-`js/app.js` の `const L = window.L;` の行のすぐ下に、次のコードをそのまま貼り付けます。元に戻すときは、貼り付けた部分を削除します。
+`geojson/settings.json` の `false` を `true` に書き換えます（`"` では囲みません）。元に戻すときは `false` にします。
 
-```js
-// 地図画像の1ピクセルを画面の1ピクセルに合わせ、にじみを防ぐ（文字は小さくなる）
-const ratio = window.devicePixelRatio || 1;
-L.GridLayer.mergeOptions({ tileSize: 256 / ratio });
-L.Map.mergeOptions({
-  crs: L.extend({}, L.CRS.EPSG3857, {
-    scale: (zoom) => (256 / ratio) * 2 ** zoom,
-    zoom: (scale) => Math.log2((scale * ratio) / 256),
-  }),
-});
-L.Map.addInitHook(function () {
-  const pane = this.getPane('tilePane');
-  const align = () => {
-    pane.style.translate = 'none';
-    const tile = [...pane.querySelectorAll('img')]
-      .map((img) => img.getBoundingClientRect())
-      .find((rect) => Math.abs(rect.width * ratio - 256) < 0.5);
-    if (!tile) return;
-    const shift = (v) => Math.round(v * ratio) / ratio - v;
-    pane.style.translate = `${shift(tile.left)}px ${shift(tile.top)}px`;
-  };
-  this.on('moveend layeradd', () => requestAnimationFrame(align));
-});
+```json
+{
+  "地図のにじみを防ぐ": true
+}
 ```
 
-- ページを開いたまま倍率を変えたときは、再読み込みすると新しい倍率に合います。
+- この設定は、すべての利用者の画面に反映されます。
 - 最大まで拡大したときの国土地理院の地図・航空写真は、元の画像がないため引き伸ばされ、にじみます。
 
 ---
@@ -213,12 +194,14 @@ python -m http.server 8000
 │   ├─ layers.js       … レイヤーの描画・スタイル・ラベル・ポップアップ
 │   ├─ panel.js        … メニュー画面
 │   ├─ basemaps.js     … ベースマップの定義
+│   ├─ sharp.js        … 背景地図のにじみ対策
 │   ├─ location.js     … 現在地の表示
 │   ├─ storage.js      … 設定の保存
 │   ├─ notice.js       … お知らせ表示
 │   └─ util.js         … 共通処理
 ├─ geojson/            … ★地図データ（保守で触るのはここだけ）
 │   ├─ index.json      … 読み込むファイルの一覧（色などの指定もここ）
+│   ├─ settings.json   … アプリ全体の設定（地図のにじみを防ぐかどうか）
 │   └─ *.geojson       … サンプルデータ（架空のデータです）
 └─ docs/設計書.md      … 設計書
 ```

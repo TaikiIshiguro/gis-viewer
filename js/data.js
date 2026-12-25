@@ -2,6 +2,27 @@
 
 const DIR = 'geojson/';
 const INDEX_FILE = 'index.json';
+const SETTINGS_FILE = 'settings.json';
+const SHARP_KEY = '地図のにじみを防ぐ';
+
+/**
+ * アプリ全体の設定（geojson/settings.json）を読み込む。
+ * ファイルや項目が無ければ既定値を使う。書き方に誤りがあれば error にメッセージを入れる。
+ * @returns {Promise<{sharpTiles: boolean, error: string|null}>}
+ */
+export async function loadAppSettings() {
+  try {
+    const json = await fetchJson(DIR + SETTINGS_FILE);
+    const unknown = Object.keys(json ?? {}).find((key) => key !== SHARP_KEY);
+    if (unknown !== undefined) throw new Error(`「${unknown}」は指定できない項目名です`);
+    const value = json?.[SHARP_KEY] ?? false;
+    if (typeof value !== 'boolean') throw new Error(`「${SHARP_KEY}」は true か false を " で囲まずに書いてください`);
+    return { sharpTiles: value, error: null };
+  } catch (e) {
+    const error = e.notFound ? null : `${DIR}${SETTINGS_FILE} を反映できませんでした（${describeError(e)}）`;
+    return { sharpTiles: false, error };
+  }
+}
 
 /**
  * index.json に記載されたGeoJSONをすべて読み込む。
@@ -32,7 +53,7 @@ async function fetchJson(path) {
   const url = path.split('/').map(encodeURIComponent).join('/');
   // no-cache：更新を確実に反映しつつ、未変更なら304で軽く済ませる
   const res = await fetch(url, { cache: 'no-cache' });
-  if (res.status === 404) throw new Error('ファイルが見つかりません');
+  if (res.status === 404) throw Object.assign(new Error('ファイルが見つかりません'), { notFound: true });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
